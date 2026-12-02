@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>eFoil Flight School</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+
+<header class="hero" id="top">
+  <div id="hero-scene"></div>
+  <div class="hero-copy">
+    <h1>Learn to fly an eFoil</h1>
+    <p>Animated lessons on body position, getting up from a stop, riding, tuning your setup, and how the shape of the foil changes the ride.</p>
+  </div>
+  <div class="hero-caption" aria-live="polite"><span class="phase" id="hero-phase">Lying on the board, throttle off</span></div>
+</header>
+
+<nav class="toc" aria-label="Chapters">
+  <ol>
+    <li><a href="#posture"><span>1</span>Body position</a></li>
+    <li><a href="#takeoff"><span>2</span>From stop to flight</a></li>
+    <li><a href="#riding"><span>3</span>Riding technique</a></li>
+    <li><a href="#tuning"><span>4</span>Tuning your setup</a></li>
+    <li><a href="#foil-lab"><span>5</span>Foil shape lab</a></li>
+  </ol>
+</nav>
+
+<main>
+  <section class="chapter band" id="posture" data-section="posture" aria-labelledby="posture-h"></section>
+  <section class="chapter band" id="takeoff" data-section="takeoff" aria-labelledby="takeoff-h"></section>
+  <section class="chapter band" id="riding" data-section="riding" aria-labelledby="riding-h"></section>
+  <section class="chapter band" id="tuning" data-section="tuning" aria-labelledby="tuning-h"></section>
+  <section class="chapter band" id="foil-lab" data-section="foilLab" aria-labelledby="foil-lab-h"></section>
+</main>
+
+<footer class="band">
+  <div class="wrap">
+    <p>Speeds and angles are typical figures for a mid-size beginner eFoil wing and an adult rider. Every brand tunes differently, so check your board's manual for mast track positions, shims and speed modes. Wear a helmet and impact vest, keep the leash on, and practise in deep water clear of swimmers.</p>
+  </div>
+</footer>
+
+<script src="rig.js"></script>
+<script src="sections/posture.js"></script>
+<script src="sections/takeoff.js"></script>
+<script src="sections/riding.js"></script>
+<script src="sections/tuning.js"></script>
+<script src="sections/foilLab.js"></script>
+<script>
+{
+  const EF = window.EF, P = EF.POSES;
+  // Hero: the whole journey from lying down to flying, then settling back
+  const host = document.getElementById('hero-scene');
+  const scene = new EF.Scene(host, { w: 1400, h: 640, waterY: 400, px: 135, cx: 900, hud: true, label: 'Animated rider going from lying on the board to flying above the water' });
+  scene.svg.setAttribute('preserveAspectRatio', 'xMidYMax slice');
+  scene.hud.setAttribute('transform', 'translate(1150,440)');
+  const K = [
+    { t: 0, s: { pose: P.prone, h: -0.07 }, step: { title: 'Lying on the board, throttle off' } },
+    { t: 1.6, s: { pose: P.prone, h: -0.07, throttle: 0.22, speed: 1.6 }, step: { title: 'Lying down, gentle throttle' } },
+    { t: 3.2, s: { pose: P.kneelLow, h: -0.06, throttle: 0.28, speed: 2.4, pitch: 1 }, step: { title: 'Up to the knees' } },
+    { t: 4.6, s: { pose: P.kneel, h: -0.05, throttle: 0.3, speed: 2.7, pitch: 1 } },
+    { t: 6, s: { pose: P.lunge, h: -0.05, throttle: 0.3, speed: 2.8, pitch: 1 }, step: { title: 'Front foot forward' } },
+    { t: 7.3, s: { pose: P.crouch, h: -0.05, throttle: 0.32, speed: 2.9, pitch: 1.5 }, step: { title: 'Standing up low' } },
+    { t: 8.6, s: { pose: P.ride, h: -0.04, throttle: 0.36, speed: 3.2, pitch: 2 } },
+    { t: 10, s: { pose: P.rideBack, h: 0.04, throttle: 0.55, speed: 4.1, pitch: 6 }, step: { title: 'More throttle, the foil starts lifting' } },
+    { t: 11.3, s: { pose: P.rideFront, h: 0.3, throttle: 0.5, speed: 4.7, pitch: 2 }, step: { title: 'Front foot catches the climb' } },
+    { t: 12.8, s: { pose: P.ride, h: 0.42, throttle: 0.48, speed: 5.3, pitch: 0 }, step: { title: 'Flying' } },
+    { t: 16.5, s: { pose: P.ride, h: 0.44, throttle: 0.48, speed: 5.4, pitch: 0 } },
+    { t: 18, s: { pose: P.ride, h: 0.08, throttle: 0, speed: 3, pitch: 1 }, step: { title: 'Throttle off, touchdown' } },
+    { t: 19.4, s: { pose: P.crouch, h: -0.05, throttle: 0, speed: 1.2, pitch: 0 } },
+    { t: 20.8, s: { pose: P.kneelLow, h: -0.06, speed: 0.3 } },
+    { t: 22.4, s: { pose: P.prone, h: -0.07, speed: 0 } }
+  ];
+  const label = document.getElementById('hero-phase');
+  const hidden = document.createElement('div');
+  hidden.hidden = true; host.appendChild(hidden);
+  const steps = K.filter(k => k.step);
+  EF.Player(hidden, scene, K, { onStep: i => { if (i >= 0) label.textContent = steps[i].step.title; } });
+
+  // Build chapters; one failing section must not blank the others
+  document.querySelectorAll('[data-section]').forEach(sec => {
+    const fn = EF.sections[sec.dataset.section];
+    if (!fn) return;
+    try { fn(sec); } catch (e) { console.error('Section failed:', sec.dataset.section, e); }
+  });
+
+  // highlight the chapter in view
+  const links = [...document.querySelectorAll('.toc a')];
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (e.isIntersecting) links.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + e.target.id));
+  }), { rootMargin: '-45% 0px -50% 0px' });
+  document.querySelectorAll('.chapter').forEach(s => io.observe(s));
+}
+</script>
