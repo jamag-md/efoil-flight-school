@@ -29,7 +29,7 @@
       </div>`;
 
     const screen = root.querySelector('.screen');
-    const scene = new EF.Scene(screen, { w: 900, h: 520, waterY: 330, px: 125, cx: 430, label: 'Rider demonstrating stance on a flying eFoil' });
+    const scene = new EF.Scene(screen, { w: 900, h: 520, waterY: 330, px: 125, cx: 430, label: 'Rider demonstrating stance on a flying eFoil', top: true });
     const fly = { h: 0.4, speed: 5.3, throttle: 0.45 };
     const K = [
       { t: 0, s: Object.assign({}, fly, { pose: P.stiff, notes: [{ at: 'kF', text: 'Locked knees', dx: 80, dy: -10, tone: 'bad' }] }),

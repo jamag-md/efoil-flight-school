@@ -91,7 +91,7 @@
 
     /* ---------- Main player ---------- */
     const screen = body.querySelector('.screen');
-    const scene = new EF.Scene(screen, { w: 900, h: 520, waterY: 330, px: 125, cx: 430, label: 'Rider going from lying on the board to flying' });
+    const scene = new EF.Scene(screen, { w: 900, h: 520, waterY: 330, px: 125, cx: 430, label: 'Rider going from lying on the board to flying', top: true });
     const k = (t, s, step) => (step ? { t, s, step } : { t, s });
     const floatS = { h: -0.07, pitch: 0 };
     const prone0 = Object.assign({}, floatS, { pose: P.prone, speed: 0, throttle: 0, notes: [

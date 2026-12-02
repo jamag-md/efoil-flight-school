@@ -122,7 +122,7 @@
       { t: 25.6, s: sHalf }
     ];
     const mainScreen = wrap.querySelector('.stage .screen');
-    const scene = new EF.Scene(mainScreen, { w: 900, h: 520, waterY: 330, px: 125, cx: 430, label: 'Rider flying an eFoil too high, over-correcting into the water, then holding a steady height' });
+    const scene = new EF.Scene(mainScreen, { w: 900, h: 520, waterY: 330, px: 125, cx: 430, label: 'Rider flying an eFoil too high, over-correcting into the water, then holding a steady height', top: true });
     EF.Player(mainScreen, scene, K, { stepsHost: wrap.querySelector('.steps-host') });
 
     /* ---------- Turning explainer ---------- */

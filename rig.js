@@ -6,6 +6,7 @@ window.EF = window.EF || {};
   const NS = 'http://www.w3.org/2000/svg';
   const D2R = Math.PI / 180;
   EF.sections = EF.sections || {};
+  EF.scenes = [];
   EF.reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function el(tag, attrs, parent) {
@@ -208,8 +209,87 @@ window.EF = window.EF || {};
         el('rect', { x: 84, y: 32, width: 52, height: 10, rx: 5, class: 'hud-track' }, this.hud);
         this.hudThr = el('rect', { x: 84, y: 32, width: 0, height: 10, rx: 5, class: 'hud-fill' }, this.hud);
       }
+      if (opts.top) this.buildTop(host);
       this.phase = 0; this.offset = 0; this.last = null;
       this.state = EF.full({});
+      EF.scenes.push(this);
+    }
+    /* Top view strip under the side view: board from above, where the feet (or knees, hands, chest) sit,
+       the mast, and the rider's centre of gravity, with a short readout. */
+    buildTop(host) {
+      const TS = 250, W = 900, H = 180, CX = 30 + 0.84 * TS, CY = 90;
+      this.T = { TS, W, H, CX, CY, x: v => CX + v * TS, z: v => CY - v * TS };
+      const T = this.T, f = v => f1(v);
+      const svg = this.topSvg = el('svg', { viewBox: `0 0 ${W} ${H}`, class: 'topview', role: 'img', 'aria-label': 'Top view of the board showing foot position and centre of gravity' }, host);
+      const bx = T.x, bz = T.z;
+      el('path', { class: 'tv-board', d: `M${f(bx(-0.8))} ${f(bz(0.27))} C${f(bx(0.1))} ${f(bz(0.32))} ${f(bx(0.55))} ${f(bz(0.29))} ${f(bx(0.84))} ${f(bz(0))} C${f(bx(0.55))} ${f(bz(-0.29))} ${f(bx(0.1))} ${f(bz(-0.32))} ${f(bx(-0.8))} ${f(bz(-0.27))} Q${f(bx(-0.85))} ${f(bz(0))} ${f(bx(-0.8))} ${f(bz(0.27))} Z` }, svg);
+      el('rect', { class: 'tv-pad', x: f(bx(-0.76)), y: f(bz(0.21)), width: f(1.18 * TS), height: f(0.42 * TS), rx: 14 }, svg);
+      this.tvMast = el('g', null, svg);
+      this.tvBody = el('g', null, svg);
+      this.tvCog = el('g', null, svg);
+      const R = 470;
+      el('text', { x: R, y: 38, class: 'tv-h' }, svg).textContent = 'Top view';
+      const row = (y, sym) => {
+        const g = el('g', null, svg);
+        if (sym === 'cog') this.cogSym(g, R + 12, y - 9, 11);
+        else el('rect', { x: R + 6, y: y - 21, width: 12, height: 24, rx: 3, class: 'tv-mastbox' }, g);
+        return el('text', { x: R + 34, y, class: 'tv-t' }, svg);
+      };
+      this.tvCogTxt = row(88, 'cog');
+      this.tvSplitTxt = el('text', { x: R + 34, y: 132, class: 'tv-t tv-split' }, svg);
+      row(168, 'mast').textContent = 'Mast';
+    }
+    cogSym(g, x, y, r) {
+      el('circle', { cx: f1(x), cy: f1(y), r, class: 'tv-cog' }, g);
+      el('path', { d: `M${f1(x)} ${f1(y)} L${f1(x)} ${f1(y - r)} A${r} ${r} 0 0 1 ${f1(x + r)} ${f1(y)} Z M${f1(x)} ${f1(y)} L${f1(x)} ${f1(y + r)} A${r} ${r} 0 0 1 ${f1(x - r)} ${f1(y)} Z`, class: 'tv-cogq' }, g);
+    }
+    drawTop(F) {
+      const T = this.T, st = this.state, p = st.pose, bx = T.x, bz = T.z, TS = T.TS;
+      const gm = this.tvMast, gb = this.tvBody, gc = this.tvCog;
+      gm.innerHTML = ''; gb.innerHTML = ''; gc.innerHTML = '';
+      // mast plate and the line it sits on
+      const mx = bx(F.mastX);
+      el('line', { x1: f1(mx), x2: f1(mx), y1: f1(bz(0.3)), y2: f1(bz(-0.3)), class: 'tv-mastline' }, gm);
+      el('rect', { x: f1(mx - 6), y: f1(T.CY - 12), width: 12, height: 24, rx: 3, class: 'tv-mastbox' }, gm);
+      // body contact with the deck
+      const low = (k, lim) => p[k][1] < lim;
+      const cap = (a, b, z, w) => el('line', { x1: f1(bx(a[0])), y1: f1(bz(z)), x2: f1(bx(b[0])), y2: f1(bz(z)), class: 'tv-contact', 'stroke-width': f1(w * TS) }, gb);
+      const foot = (a, ang) => {
+        const c = [bx(a[0] + 0.05), T.CY];
+        el('rect', { x: f1(c[0] - 0.13 * TS), y: f1(c[1] - 0.05 * TS), width: f1(0.26 * TS), height: f1(0.1 * TS), rx: f1(0.05 * TS), class: 'tv-foot', transform: `rotate(${ang} ${f1(c[0])} ${f1(c[1])})` }, gb);
+      };
+      const standF = low('fF', 0.13) && !low('kF', 0.22), standB = low('fB', 0.13) && !low('kB', 0.22);
+      if (low('hip', 0.24) && low('sh', 0.3)) cap(p.hip, p.sh, 0, 0.3);
+      if (low('hd', 0.34)) el('circle', { cx: f1(bx(p.hd[0])), cy: T.CY, r: f1(0.1 * TS), class: 'tv-contact-fill' }, gb);
+      [['F', 0.09, standF, 55], ['B', -0.09, standB, 82]].forEach(([s, z, stand, ang]) => {
+        const f = p['f' + s], k = p['k' + s];
+        if (stand) foot(f, ang);
+        else {
+          if (low('k' + s, 0.22) && f[1] < 0.22) cap(k, f, z, 0.11);
+          if (low('hip', 0.24) && low('k' + s, 0.22)) cap(p.hip, k, z, 0.13);
+        }
+        const e = p['el' + s], h = p['ha' + s];
+        if (h[1] < 0.15) {
+          if (e[1] < 0.15) cap(e, h, z > 0 ? 0.22 : -0.22, 0.07);
+          el('circle', { cx: f1(bx(h[0])), cy: f1(bz(z > 0 ? 0.24 : -0.24)), r: f1(0.045 * TS), class: 'tv-contact-fill' }, gb);
+        }
+      });
+      // centre of gravity projected onto the deck
+      const c = EF.com(p)[0], cxp = bx(c);
+      const d = c - F.mastX, cm = Math.round(Math.abs(d) * 100);
+      if (cm >= 2) el('line', { x1: f1(mx), x2: f1(cxp), y1: f1(T.CY + 0.2 * TS), y2: f1(T.CY + 0.2 * TS), class: 'tv-gap' }, gc);
+      el('line', { x1: f1(cxp), x2: f1(cxp), y1: f1(T.CY - 12), y2: f1(T.CY + 0.2 * TS), class: 'tv-gapv' }, gc);
+      this.cogSym(gc, cxp, T.CY, 12);
+      this.tvCogTxt.textContent = cm < 2 ? 'CoG right over the mast' : `CoG ${cm} cm ${d > 0 ? 'ahead of' : 'behind'} mast`;
+      let split = '';
+      if (standF && standB) {
+        const fr = clamp((c - p.fB[0]) / (p.fF[0] - p.fB[0]), 0, 1);
+        const pf = Math.round(fr * 20) * 5;
+        split = `Front ${pf}% \u00b7 Back ${100 - pf}%`;
+      } else if (low('hip', 0.24)) split = 'Lying on the deck';
+      else if (standF || standB) split = 'One foot planted';
+      else split = 'On the knees';
+      this.tvSplitTxt.textContent = split;
     }
     drawBoard() {
       const g = this.gBoard, id = this.id;
@@ -281,6 +361,7 @@ window.EF = window.EF || {};
       this.drawSurface();
       this.drawSpray(F, podY);
       this.drawOverlays();
+      if (this.topSvg) this.drawTop(F);
     }
     drawSurface() {
       const W = this.W, WY = this.WY, sp = this.state.speed;
@@ -375,13 +456,29 @@ window.EF = window.EF || {};
         else q = this.world(n.at.wx, n.at.wy);
         const dx = n.dx != null ? n.dx : 70, dy = n.dy != null ? n.dy : -40;
         const tx = clamp(q[0] + dx, 8, this.W - 8), ty = clamp(q[1] + dy, 20, this.H - 10);
-        el('line', { x1: f1(q[0]), y1: f1(q[1]), x2: f1(tx), y2: f1(ty + 4), class: 'leader ' + (n.tone || 'info') }, gn);
+        const lead = el('line', { x1: f1(q[0]), y1: f1(q[1]), x2: f1(tx), y2: f1(ty + 4), class: 'leader ' + (n.tone || 'info') }, gn);
         el('circle', { cx: f1(q[0]), cy: f1(q[1]), r: 3.5, class: 'dot ' + (n.tone || 'info') }, gn);
         const lines = String(n.text).split('\n');
         const anchor = dx < 0 ? 'end' : 'start';
         const t = el('text', { x: f1(tx + (dx < 0 ? -6 : 6)), y: f1(ty), class: 'note ' + (n.tone || 'info'), 'text-anchor': anchor }, gn);
-        lines.forEach((ln, i) => { const s = el('tspan', { x: f1(tx + (dx < 0 ? -6 : 6)), dy: i ? 18 : 0 }, t); s.textContent = ln; });
+        lines.forEach((ln, i) => { const s = el('tspan', { x: f1(tx + (dx < 0 ? -6 : 6)), dy: i ? '1.15em' : 0 }, t); s.textContent = ln; });
+        this.fitNote(t, lead, tx, ty);
       }
+    }
+    // keep a note label fully inside the scene (labels get bigger on phones, so measure the real text)
+    fitNote(t, lead, tx, ty) {
+      let b;
+      try { b = t.getBBox(); } catch (e) { return; }
+      if (!b || !b.width) return;
+      const m = 8;
+      let sx = 0, sy = 0;
+      if (b.x < m) sx = m - b.x; else if (b.x + b.width > this.W - m) sx = this.W - m - b.x - b.width;
+      if (b.y < m) sy = m - b.y; else if (b.y + b.height > this.H - m) sy = this.H - m - b.y - b.height;
+      if (!sx && !sy) return;
+      t.setAttribute('transform', `translate(${f1(sx)} ${f1(sy)})`);
+      // re-aim the leader at the nearest edge of the moved label
+      lead.setAttribute('x2', f1(clamp(tx, b.x + sx, b.x + sx + b.width)));
+      lead.setAttribute('y2', f1(clamp(ty + 4 + sy, b.y + sy, b.y + sy + b.height)));
     }
     // advance ambient motion (water, ripples, bubbles)
     tick(dt) {
@@ -419,6 +516,11 @@ window.EF = window.EF || {};
     return 'M' + top.map(P).join(' L') + ' L' + botm.reverse().map(P).join(' L') + ' Z';
   }
   EF.airfoil = airfoil;
+
+  // label sizes change when the web font arrives and at the phone breakpoint: redraw static scenes then
+  const relayout = () => { for (const sc of EF.scenes) sc.set(sc.state); };
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(relayout);
+  if (window.matchMedia) { const mq = window.matchMedia('(max-width:600px)'); (mq.addEventListener ? mq.addEventListener('change', relayout) : mq.addListener(relayout)); }
 
   /* ---------- Shared ticker: one rAF for all visible scenes ---------- */
   const live = new Set();
